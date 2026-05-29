@@ -422,12 +422,23 @@ public class BazelActionQueryHandler {
     }
     
     private func cleanupCommandLine(_ commandLine: String) -> String {
-        // Remove line continuation backslashes and normalize whitespace
-        return commandLine
+        // Remove line continuation backslashes and normalize whitespace.
+        let normalized = commandLine
             .replacingOccurrences(of: " \\\n", with: " ")
             .replacingOccurrences(of: " \\", with: " ")
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // rules_swift aquery output often records the persistent worker wrapper:
+        //   bazel-out/.../external/rules_swift+/tools/worker/worker swiftc ...
+        // For injection we need the underlying one-shot Swift invocation, not the
+        // worker protocol entrypoint. Keep the rest of the command unchanged so
+        // the existing frontend transformation can operate on `swiftc ...`.
+        return normalized.replacingOccurrences(
+            of: #"^\S*rules_swift\+/tools/worker/worker swiftc\b"#,
+            with: "swiftc",
+            options: .regularExpression
+        )
     }
     
     private func combineEnvironmentAndCommand(environment: [String: String], command: String) -> String {
